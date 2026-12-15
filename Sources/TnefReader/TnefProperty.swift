@@ -110,7 +110,8 @@ public struct TnefProperty: Sendable {
 
 /// Reads the MAPI properties of [MS-OXTNEF] 2.1.3.4.
 internal struct TnefPropertyReader {
-    let encoding: String.Encoding
+    /// The code page of the stream's PtypString8 values.
+    let codePage: UInt32
     let depth: Int
 
     /// IID_IMessage: a PtypObject that is an attached message.
@@ -227,7 +228,7 @@ internal struct TnefPropertyReader {
     }
 
     private func readString8(_ data: Data) -> String {
-        return CodePage.decodeString8(data, encoding: encoding)
+        return CodePage.decodeString8(data, codePage: codePage)
     }
 
     private func readTime(_ dataStream: inout DataStream) throws -> Date {

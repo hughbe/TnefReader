@@ -153,8 +153,8 @@ public struct TnefFile: Sendable, MessageWithAttachments {
 
         // [MS-OXTNEF] 2.1.3.3.15 attOemCodepage: the code page of the stream's 8-bit text.
         let codePage = messageAttributes.first { $0.id == .oemCodepage }.flatMap { TnefFile.readUInt32($0.data) }
-        let encoding = codePage.flatMap(CodePage.encoding) ?? CodePage.defaultEncoding
-        let reader = TnefPropertyReader(encoding: encoding, depth: depth)
+        let string8CodePage = codePage.flatMap(CodePage.string8CodePage) ?? CodePage.defaultCodePage
+        let reader = TnefPropertyReader(codePage: string8CodePage, depth: depth)
 
         var properties: [TnefProperty] = []
         var recipients: [TnefRecipient] = []
@@ -195,7 +195,7 @@ public struct TnefFile: Sendable, MessageWithAttachments {
 
         self.attributes = messageAttributes
         self.properties = properties
-        self.attributeProperties = TnefLegacyAttributes.messageProperties(messageAttributes, encoding: encoding)
+        self.attributeProperties = TnefLegacyAttributes.messageProperties(messageAttributes, codePage: string8CodePage)
         self.recipients = recipients
         self.attachments = attachmentAttributes.map { attributes in
             TnefAttachment(attributes: attributes, reader: reader, issues: &issues)

@@ -10,6 +10,7 @@ let package = Package(
             targets: ["TnefReader"]),
     ],
     dependencies: [
+        .package(path: "../CodePages"),
         .package(url: "https://github.com/hughbe/DataStream", from: "2.1.3"),
         .package(url: "https://github.com/hughbe/WindowsDataTypes", from: "1.2.0"),
         .package(url: "https://github.com/hughbe/SwiftMAPI", from: "2.5.1"),
@@ -18,6 +19,7 @@ let package = Package(
         .target(
             name: "TnefReader",
             dependencies: [
+                "CodePages",
                 "DataStream",
                 "WindowsDataTypes",
                 .product(name: "MAPI", package: "SwiftMAPI"),
