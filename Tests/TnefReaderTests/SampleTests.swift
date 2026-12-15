@@ -16,8 +16,9 @@ import TnefReader
 import XCTest
 
 final class SampleTests: XCTestCase {
+    /// The Samples folder. Looked up by name, because where a copied folder lands in the bundle differs between build systems.
     static var resources: URL {
-        return Bundle.module.resourceURL!.appendingPathComponent("Resources")
+        return Bundle.module.url(forResource: "Samples", withExtension: nil)!
     }
 
     static func url(_ path: String) -> URL {

@@ -28,6 +28,6 @@ let package = Package(
                 "TnefReader",
                 .product(name: "MAPI", package: "SwiftMAPI"),
             ],
-            resources: [.copy("Resources")]),
+            resources: [.copy("Samples")]),
     ]
 )

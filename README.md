@@ -59,7 +59,7 @@ file.key                  // The header's legacy key
 
 ## Testing
 
-The tests compare what it reads with what other readers read from the same files: the attachments, RTF, HTML and text bodies the `tnef` tool extracted from [MimeKit](https://github.com/jstedfast/MimeKit)'s samples (MIT licence), and those of [Apache POI](https://github.com/apache/poi)'s samples (Apache 2.0 licence). Those samples are in `Tests/TnefReaderTests/Resources`, in folders named for where they come from.
+The tests compare what it reads with what other readers read from the same files: the attachments, RTF, HTML and text bodies the `tnef` tool extracted from [MimeKit](https://github.com/jstedfast/MimeKit)'s samples (MIT licence), and those of [Apache POI](https://github.com/apache/poi)'s samples (Apache 2.0 licence). Those samples are in `Tests/TnefReaderTests/Samples`, in folders named for where they come from.
 
 Fuzz tests damage real streams and use the whole API on the result. For a long run:
 

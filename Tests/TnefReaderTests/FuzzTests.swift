@@ -241,9 +241,18 @@ final class FuzzTests: XCTestCase {
             let object = iidMessage + stream
             let padding = [UInt8](repeating: 0, count: (4 - object.count % 4) % 4)
             // One property: PtypObject PidTagAttachDataObject, one value.
-            let properties = le32(1) + [0x0D, 0x00, 0x01, 0x37] + le32(1) + le32(object.count) + object + padding
-            stream = header + attribute(2, 0x0006_9002, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
-                + attribute(2, 0x0006_9005, properties)
+            // Built in steps: Swift 5.9 can't type-check one long expression of arrays in reasonable time.
+            let tag: [UInt8] = [0x0D, 0x00, 0x01, 0x37]
+            var properties: [UInt8] = le32(1)
+            properties += tag
+            properties += le32(1)
+            properties += le32(object.count)
+            properties += object
+            properties += padding
+            let renddata: [UInt8] = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            stream = header
+            stream += attribute(2, 0x0006_9002, renddata)
+            stream += attribute(2, 0x0006_9005, properties)
         }
 
         var file = try TnefFile(data: Data(stream))
