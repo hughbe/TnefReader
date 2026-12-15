@@ -80,7 +80,7 @@ public struct TnefAttachment: Sendable, MessageStorage {
 
         self.attributes = attributes
         self.properties = properties
-        self.attributeProperties = TnefLegacyAttributes.attachmentProperties(attributes, encoding: reader.encoding)
+        self.attributeProperties = TnefLegacyAttributes.attachmentProperties(attributes, codePage: reader.codePage)
     }
 }
 

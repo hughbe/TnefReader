@@ -12,7 +12,7 @@ import MAPI
 /// [MS-OXTNEF] 2.1.3.3 The MAPI properties that attributes other than attMsgProps and attAttachment hold. A writer may
 /// store a property only as its attribute, such as the subject as attSubject.
 internal enum TnefLegacyAttributes {
-    static func messageProperties(_ attributes: [TnefAttribute], encoding: String.Encoding) -> [TnefProperty] {
+    static func messageProperties(_ attributes: [TnefAttribute], codePage: UInt32) -> [TnefProperty] {
         var properties: [TnefProperty] = []
         func add(_ id: PropertyId, _ type: PropertyType, _ value: TnefProperty.Value?) {
             if let value = value, !properties.contains(where: { $0.id == id.rawValue }) {
@@ -24,13 +24,13 @@ internal enum TnefLegacyAttributes {
             let data = attribute.data
             switch attribute.id {
             case .subject:
-                add(.tagSubject, .string8, string8(data, encoding))
+                add(.tagSubject, .string8, string8(data, codePage))
             case .body:
-                add(.tagBody, .string8, string8(data, encoding))
+                add(.tagBody, .string8, string8(data, codePage))
             case .messageClass:
-                add(.tagMessageClass, .string8, string8(data, encoding).map(mapMessageClass))
+                add(.tagMessageClass, .string8, string8(data, codePage).map(mapMessageClass))
             case .originalMessageClass:
-                add(.tagOriginalMessageClass, .string8, string8(data, encoding).map(mapMessageClass))
+                add(.tagOriginalMessageClass, .string8, string8(data, codePage).map(mapMessageClass))
             case .dateSent:
                 add(.tagClientSubmitTime, .time, date(data).map { .time($0) })
             case .dateRecd:
@@ -56,15 +56,20 @@ internal enum TnefLegacyAttributes {
                 }
             case .from:
                 // [MS-OXTNEF] 2.1.3.3.2 attFrom: a TRP structure with the sender's display name and address.
-                if let (name, address) = triple(data, encoding) {
-                    add(.tagSenderName, .string8, name.map { .string8(Data($0.utf8), $0) })
+                if let (name, address) = triple(data, codePage) {
+                    add(.tagSenderName, .string8, name.map { .string8($0) })
                     if let address = address {
-                        let parts = address.split(separator: ":", maxSplits: 1).map(String.init)
-                        if parts.count == 2, !parts[0].contains("@") {
-                            add(.tagSenderAddressType, .string8, .string8(Data(parts[0].utf8), parts[0]))
-                            add(.tagSenderEmailAddress, .string8, .string8(Data(parts[1].utf8), parts[1]))
+                        // The address is "TYPE:address", such as "SMTP:jane@example.com". The type is ASCII, so the bytes
+                        // are split where its text is.
+                        let parts = address.string.split(separator: ":", maxSplits: 1).map(String.init)
+                        if parts.count == 2, !parts[0].contains("@"), parts[0].unicodeScalars.allSatisfy(\.isASCII),
+                           address.bytes.count > parts[0].utf8.count,
+                           address.bytes[address.bytes.startIndex + parts[0].utf8.count] == UInt8(ascii: ":") {
+                            let split = address.bytes.startIndex + parts[0].utf8.count
+                            add(.tagSenderAddressType, .string8, .string8(String8(bytes: address.bytes[..<split], codePage: codePage)))
+                            add(.tagSenderEmailAddress, .string8, .string8(String8(bytes: address.bytes[(split + 1)...], codePage: codePage)))
                         } else {
-                            add(.tagSenderEmailAddress, .string8, .string8(Data(address.utf8), address))
+                            add(.tagSenderEmailAddress, .string8, .string8(address))
                         }
                     }
                 }
@@ -75,7 +80,7 @@ internal enum TnefLegacyAttributes {
         return properties
     }
 
-    static func attachmentProperties(_ attributes: [TnefAttribute], encoding: String.Encoding) -> [TnefProperty] {
+    static func attachmentProperties(_ attributes: [TnefAttribute], codePage: UInt32) -> [TnefProperty] {
         var properties: [TnefProperty] = []
         func add(_ id: PropertyId, _ type: PropertyType, _ value: TnefProperty.Value?) {
             if let value = value, !properties.contains(where: { $0.id == id.rawValue }) {
@@ -89,9 +94,9 @@ internal enum TnefLegacyAttributes {
             case .attachData:
                 add(.tagAttachDataBinary, .binary, .binary(data))
             case .attachTitle:
-                add(.tagAttachFilename, .string8, string8(data, encoding))
+                add(.tagAttachFilename, .string8, string8(data, codePage))
             case .attachTransportFilename:
-                add(.tagAttachTransportName, .string8, string8(data, encoding))
+                add(.tagAttachTransportName, .string8, string8(data, codePage))
             case .attachMetaFile:
                 add(.tagAttachRendering, .binary, .binary(data))
             case .attachCreateDate:
@@ -123,9 +128,8 @@ internal enum TnefLegacyAttributes {
         return try? dataStream.read(endianess: .littleEndian)
     }
 
-    private static func string8(_ data: Data, _ encoding: String.Encoding) -> TnefProperty.Value? {
-        let bytes = CodePage.string8Bytes(data)
-        return .string8(bytes, CodePage.decodeString8(bytes, encoding: encoding))
+    private static func string8(_ data: Data, _ codePage: UInt32) -> TnefProperty.Value? {
+        return .string8(String8(bytes: data, codePage: codePage))
     }
 
     /// [MS-OXTNEF] 2.1.3.3.1 DTR: year, month, day, hour, minute, second and day of the week, each 16 bits, in UTC.
@@ -157,7 +161,7 @@ internal enum TnefLegacyAttributes {
 
     /// [MS-OXTNEF] 2.1.3.3.2 TRP: a header of four 16-bit fields (the type, the size of what follows, the size of the
     /// display name and the size of the address), then the display name and the address, each ending with a zero byte.
-    private static func triple(_ data: Data, _ encoding: String.Encoding) -> (String?, String?)? {
+    private static func triple(_ data: Data, _ codePage: UInt32) -> (String8?, String8?)? {
         var dataStream = DataStream(data)
         guard let _: UInt16 = try? dataStream.read(endianess: .littleEndian),
               let _: UInt16 = try? dataStream.read(endianess: .littleEndian),
@@ -169,21 +173,21 @@ internal enum TnefLegacyAttributes {
             return nil
         }
 
-        func text(_ bytes: [UInt8]) -> String? {
-            let string = CodePage.decodeString8(Data(bytes), encoding: encoding)
-            return string.isEmpty ? nil : string
+        func text(_ bytes: [UInt8]) -> String8? {
+            let string = String8(bytes: Data(bytes), codePage: codePage)
+            return string.string.isEmpty ? nil : string
         }
         return (text(name), text(address))
     }
 
     /// [MS-OXTNEF] 2.1.3.3.6 attMessageClass: the MAPI message class for each of the older class names.
     static func mapMessageClass(_ value: TnefProperty.Value) -> TnefProperty.Value {
-        guard case let .string8(_, name) = value else {
+        guard case let .string8(string8) = value else {
             return value
         }
 
         let mapped: String
-        switch name {
+        switch string8.string {
         case "IPM.Microsoft Mail.Note": mapped = "IPM.Note"
         case "IPM.Microsoft Mail.Read Receipt": mapped = "Report.IPM.Note.IPNRN"
         case "IPM.Microsoft Mail.Non-Delivery": mapped = "Report.IPM.Note.NDR"
@@ -194,6 +198,7 @@ internal enum TnefLegacyAttributes {
         case "IPM.Microsoft Schedule.MtgCncl": mapped = "IPM.Schedule.Meeting.Canceled"
         default: return value
         }
-        return .string8(Data(mapped.utf8), mapped)
+        // The new class names are ASCII, which every code page a PtypString8 can use encodes the same way.
+        return .string8(String8(bytes: Data(mapped.utf8), codePage: string8.codePage))
     }
 }

@@ -45,6 +45,10 @@ public struct TnefFile: Sendable, MessageWithAttachments {
     /// The size in bytes of the stream that was read.
     public let size: Int
 
+    /// The code page PtypString8 values and the text of attributes are decoded with: attOemCodepage if it can decode them,
+    /// and Windows-1252 otherwise.
+    public let string8CodePage: UInt32
+
     public var readableAttachments: [TnefAttachment] {
         return attachments
     }
@@ -54,7 +58,7 @@ public struct TnefFile: Sendable, MessageWithAttachments {
         return attribute(.tnefVersion).flatMap { TnefFile.readUInt32($0.data) }
     }
 
-    /// The code page in attOemCodepage, used for the text of attributes and PtypString8 properties.
+    /// The code page in attOemCodepage, as stored. ``string8CodePage`` is the one text is decoded with.
     public var oemCodepage: UInt32? {
         return attribute(.oemCodepage).flatMap { TnefFile.readUInt32($0.data) }
     }
@@ -153,8 +157,8 @@ public struct TnefFile: Sendable, MessageWithAttachments {
 
         // [MS-OXTNEF] 2.1.3.3.15 attOemCodepage: the code page of the stream's 8-bit text.
         let codePage = messageAttributes.first { $0.id == .oemCodepage }.flatMap { TnefFile.readUInt32($0.data) }
-        let encoding = codePage.flatMap(CodePage.encoding) ?? CodePage.defaultEncoding
-        let reader = TnefPropertyReader(encoding: encoding, depth: depth)
+        let string8CodePage = codePage.flatMap { String8.isSupported(codePage: $0) ? $0 : nil } ?? String8.defaultCodePage
+        let reader = TnefPropertyReader(codePage: string8CodePage, depth: depth)
 
         var properties: [TnefProperty] = []
         var recipients: [TnefRecipient] = []
@@ -193,9 +197,10 @@ public struct TnefFile: Sendable, MessageWithAttachments {
             }
         }
 
+        self.string8CodePage = string8CodePage
         self.attributes = messageAttributes
         self.properties = properties
-        self.attributeProperties = TnefLegacyAttributes.messageProperties(messageAttributes, encoding: encoding)
+        self.attributeProperties = TnefLegacyAttributes.messageProperties(messageAttributes, codePage: string8CodePage)
         self.recipients = recipients
         self.attachments = attachmentAttributes.map { attributes in
             TnefAttachment(attributes: attributes, reader: reader, issues: &issues)
@@ -220,8 +225,8 @@ public struct TnefFile: Sendable, MessageWithAttachments {
         }
         if T.self == Data.self {
             switch property.value {
-            case let .string8(bytes, _):
-                return bytes as? T
+            case let .string8(string8):
+                return string8.bytes as? T
             case let .string(string):
                 return Data(string.utf8) as? T
             default:
