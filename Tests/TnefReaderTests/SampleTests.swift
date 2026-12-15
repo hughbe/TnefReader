@@ -140,8 +140,16 @@ final class SampleTests: XCTestCase {
         let file = try Self.file("jstedfast/MimeKit/two-files.tnef")
         XCTAssertEqual(0x00010000, file.version)
         XCTAssertEqual(1252, file.oemCodepage)
+        XCTAssertEqual(1252, file.string8CodePage)
         XCTAssertEqual("IPM.Note", file.messageClass)
         XCTAssertEqual("two files", file.subject)
+        // A PtypString8 keeps its bytes and the code page they were decoded with.
+        guard case let .string8(subject)? = (file.properties + file.attributeProperties).first(where: { $0.id == 0x0037 })?.value else {
+            return XCTFail("Expected a PtypString8 PidTagSubject")
+        }
+        XCTAssertEqual("two files", subject.string)
+        XCTAssertEqual(1252, subject.codePage)
+        XCTAssertEqual(Data("two files".utf8), subject.bytes)
         XCTAssertEqual([], file.issues)
 
         let attachment = file.attachments[0]

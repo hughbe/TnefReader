@@ -1,12 +1,21 @@
 {
   "pins" : [
     {
+      "identity" : "codepages",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/hughbe/CodePages",
+      "state" : {
+        "revision" : "5b3ac0f277d3a145c565553fee0f0e2e9e6fccfd",
+        "version" : "1.0.0"
+      }
+    },
+    {
       "identity" : "compressedrtf",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/hughbe/CompressedRtf",
       "state" : {
-        "revision" : "bd2796b1042bb001f2811b9b42c5a1ed1de43e44",
-        "version" : "1.3.1"
+        "revision" : "fa1e074f05bc4b6bbe7c5f0a5f9e980a77ba35b4",
+        "version" : "1.3.2"
       }
     },
     {
@@ -34,15 +43,6 @@
       "state" : {
         "revision" : "58adee709619b00175ad660cf0755fd2cd0d7af1",
         "version" : "1.0.1"
-      }
-    },
-    {
-      "identity" : "swiftmapi",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/hughbe/SwiftMAPI",
-      "state" : {
-        "revision" : "a670a985719c5f92d22843f0ddeb7e9fde4c8386",
-        "version" : "2.5.1"
       }
     },
     {

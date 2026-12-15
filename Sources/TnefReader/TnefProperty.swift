@@ -49,8 +49,8 @@ public struct TnefProperty: Sendable {
         case embeddedMessage(TnefFile, data: Data)
         case integer64(Int64)
         case string(String)
-        /// A PtypString8: its bytes, and their text in the stream's code page.
-        case string8(Data, String)
+        /// A PtypString8: 8-bit text, decoded with the stream's code page (`TnefFile.string8CodePage`).
+        case string8(String8)
         case time(Date)
         case guid(GUID)
         case binary(Data)
@@ -62,7 +62,7 @@ public struct TnefProperty: Sendable {
         case multipleFloatingTime([Double])
         case multipleInteger64([Int64])
         case multipleString([String])
-        case multipleString8([String])
+        case multipleString8([String8])
         case multipleTime([Date])
         case multipleGuid([GUID])
         case multipleBinary([Data])
@@ -86,7 +86,7 @@ public struct TnefProperty: Sendable {
             case let .embeddedMessage(_, data): return data
             case let .integer64(value): return value
             case let .string(value): return value
-            case let .string8(_, value): return value
+            case let .string8(value): return value.string
             case let .time(value): return value
             case let .guid(value): return value
             case let .binary(value): return value
@@ -98,7 +98,7 @@ public struct TnefProperty: Sendable {
             case let .multipleFloatingTime(value): return value.compactMap(Date.init(floatingTime:))
             case let .multipleInteger64(value): return value
             case let .multipleString(value): return value
-            case let .multipleString8(value): return value
+            case let .multipleString8(value): return value.map(\.string)
             case let .multipleTime(value): return value
             case let .multipleGuid(value): return value
             case let .multipleBinary(value): return value
@@ -151,7 +151,7 @@ internal struct TnefPropertyReader {
                 name = NamedProperty(guid: guid, lid: try dataStream.read(endianess: .littleEndian))
             case 0x0000_0001:
                 let bytes = try readPadded(&dataStream, count: try readSize(&dataStream))
-                name = NamedProperty(guid: guid, name: CodePage.decodeString(bytes))
+                name = NamedProperty(guid: guid, name: String(ptypString: bytes))
             default:
                 throw TnefError.corrupted
             }
@@ -227,8 +227,8 @@ internal struct TnefPropertyReader {
         return values
     }
 
-    private func readString8(_ data: Data) -> String {
-        return CodePage.decodeString8(data, codePage: codePage)
+    private func readString8(_ data: Data) -> String8 {
+        return String8(bytes: data, codePage: codePage)
     }
 
     private func readTime(_ dataStream: inout DataStream) throws -> Date {
@@ -264,10 +264,9 @@ internal struct TnefPropertyReader {
         case .guid:
             return .guid(try GUID(dataStream: &dataStream))
         case .string:
-            return .string(CodePage.decodeString(try readSingleVariable(&dataStream)))
+            return .string(String(ptypString: try readSingleVariable(&dataStream)))
         case .string8:
-            let data = try readSingleVariable(&dataStream)
-            return .string8(CodePage.string8Bytes(data), readString8(data))
+            return .string8(readString8(try readSingleVariable(&dataStream)))
         case .binary:
             return .binary(try readSingleVariable(&dataStream))
         case .objectOrEmbeddedTable:
@@ -291,7 +290,7 @@ internal struct TnefPropertyReader {
         case .multipleGuid:
             return .multipleGuid(try readMultiple(&dataStream, size: 16) { try GUID(dataStream: &$0) })
         case .multipleString:
-            return .multipleString(try readVariable(&dataStream).map(CodePage.decodeString))
+            return .multipleString(try readVariable(&dataStream).map { String(ptypString: $0) })
         case .multipleString8:
             return .multipleString8(try readVariable(&dataStream).map(readString8))
         case .multipleBinary:

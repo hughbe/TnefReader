@@ -55,7 +55,11 @@ for attribute in file.attributes + file.attachments.flatMap(\.attributes) {
 file.properties           // The MAPI properties exactly as stored, named properties with their names
 file.attributeProperties  // The properties read from the other attributes
 file.key                  // The header's legacy key
+file.oemCodepage          // attOemCodepage as stored
+file.string8CodePage      // The code page 8-bit text is decoded with: attOemCodepage if it can, else Windows-1252
 ```
+
+A PtypString8 value is SwiftMAPI's `String8`: its text, its bytes as stored and the code page, so `string(codePage:)` can decode it again when a stream names the wrong code page. Text is decoded with [CodePages](https://github.com/hughbe/CodePages), the same way on every platform, as MsgReader does.
 
 ## Testing
 
